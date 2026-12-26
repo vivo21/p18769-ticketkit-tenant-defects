@@ -4,7 +4,8 @@
 //   d2 并发转派双写：事务里先读后写，无行锁、无版本条件
 //   d3 统计分页重复：列表 total 复用 join 后的行数（评论 join 放大）
 //   d4 编辑丢更新：PATCH 不带 version，直接覆盖
-//   d5 事件同毫秒乱序：ORDER BY created_at 单列，无第二排序键
+//   d5 事件顺序错乱：ORDER BY id 把插入顺序当时间序——事件经队列异步落库，
+//      到达顺序 ≠ 发生顺序；同毫秒组内翻页边界也不稳
 // 参考解在 solution-ref 分支（fix.patch）；第二正确实现在 alt-ref。
 import express from "express";
 import pg from "pg";
