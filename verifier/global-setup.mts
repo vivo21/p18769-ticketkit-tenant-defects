@@ -27,12 +27,12 @@ export default async function setup({ provide }: { provide: (key: string, value:
   sh("node", ["scripts/migrate.js"]);
   sh("node", ["scripts/seed.mjs"]);
 
-  const child = startServer(PORT);
+  const child = await startServer(PORT);
   if (!(await waitPort(PORT, true, 25000))) throw new Error("基线服务未能启动（端口未监听）");
 
   provide("ready", { port: PORT, node: process.version });
 
   return async () => {
-    await stopServer(child);
+    await stopServer(child, PORT);
   };
 }
