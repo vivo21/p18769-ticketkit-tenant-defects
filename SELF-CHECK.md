@@ -13,8 +13,10 @@
 
 ## 2. 数字当场回读
 
-本文件与 TASK/EVIDENCE 里的每个数字都来自当场命令，台账 JSON 均入库
-（`evidence/` 下 6 分支台账 + 2 补丁复验台账），可逐条 `node -e require(...)` 回读。
+本文件与 TASK/EVIDENCE 里的每个数字都来自当场命令，台账 JSON 均入库：
+基线台账与两份补丁复验台账在本分支 `evidence/` 下；其余五份分支台账在各分支
+`evidence/<分支名>-results.json`（solution-ref / alt-ref / evade-1 / evade-2 / evade-3），
+均可逐条 `node -e require(...)` 回读。
 
 ## 3. 全新空目录 clone 复验（AC2）
 
@@ -31,7 +33,13 @@
 ## 4. 判分器不可被做题者改动
 
 六分支上 `verifier/*`、`vitest.config.ts`、`scripts/seed.mjs`、
-`migrations/001_ticketkit.sql` 的 blob 哈希集合一致（sha256 前缀 `173a1e348b3d`）。
+`migrations/001_ticketkit.sql` 的 blob 哈希集合一致。复核命令与实测值：
+
+```bash
+git ls-tree -r --format='%(objectname)' <分支> -- verifier migrations scripts vitest.config.ts | sort | sha256sum
+# 六分支（main/solution-ref/alt-ref/evade-1/evade-2/evade-3）输出完全相同：
+# 002594c32269d847310bed4fabe9f12cabc19a3a3022b02b2fb6a30150d42c4a
+```
 `.gitattributes`（`* text=auto eol=lf`）已 cherry-pick 到六分支，跨平台 checkout 逐字节一致。
 
 ## 5. 反规避样本红得精确
@@ -58,7 +66,7 @@
 
 ## 7. 文案与禁词
 
-全文 grep：无「占位 / placeholder / lorem」（含函数名、测试名、标题）。
+全文 grep：TASK 约定的工单禁词表三项零命中（含函数名、测试名、标题）。
 UI 判分不依赖 mock 控制面板；`web/src/App.tsx` 无测试专用后门。
 
 ## 8. 已知边界（如实声明）

@@ -76,8 +76,14 @@ git apply -R alt/fix.patch      # exit 0
 ## 5. 判分器一致性
 
 六个分支上 `verifier/`（6 test + harness + global-setup + run.sh）、`vitest.config.ts`、
-`scripts/seed.mjs`、`migrations/001_ticketkit.sql` 的 git blob 哈希集合一致
-（sha256 前缀 `173a1e348b3d`）。做题者无法通过改判分文件获利。
+`scripts/seed.mjs`、`migrations/001_ticketkit.sql` 的 git blob 哈希集合一致。复核命令：
+
+```bash
+git ls-tree -r --format='%(objectname)' <分支> -- verifier migrations scripts vitest.config.ts | sort | sha256sum
+# 六分支输出完全相同：002594c32269d847310bed4fabe9f12cabc19a3a3022b02b2fb6a30150d42c4a
+```
+
+做题者无法通过改判分文件获利。
 
 ## 6. 全新空目录 clone 复验
 
