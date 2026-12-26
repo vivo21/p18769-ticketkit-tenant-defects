@@ -54,7 +54,7 @@ export function App() {
     if (!selected) return;
     setAssignPending(true);
     try {
-      await api.assign(selected.id, (selected.id % 6) + 1);
+      await api.assign(selected.id, (selected.id % 6) + 1, selected.version);
     } catch {
       /* 冲突提示走 conflict-banner，转派失败本单不在前端展开 */
     } finally {

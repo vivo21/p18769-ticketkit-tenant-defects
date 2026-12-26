@@ -1,11 +1,11 @@
-// ticketkit 基线应用（Express 5 + TypeScript + pg）。
-// 五个线上缺陷都埋在这个文件的查询/事务写法里（任务轨迹见 trajectory.md）：
-//   d1 跨租户越权读：详情按 id 直查、列表/统计的租户条件来自“可缺省”的参数
-//   d2 并发转派双写：事务里先读后写，无行锁、无版本条件
-//   d3 统计分页重复：列表 total 复用 join 后的行数（评论 join 放大）
-//   d4 编辑丢更新：PATCH 不带 version，直接覆盖
-//   d5 事件同毫秒乱序：ORDER BY created_at 单列，无第二排序键
-// 参考解在 solution-ref 分支（fix.patch）；第二正确实现在 alt-ref。
+// ticketkit 参考解（solution-ref 分支）：五个缺陷的修复版。
+// 每处修复标注对应缺陷与判分例编号（verifier/*.test.ts）：
+//   d1 → t1..t5：租户条件从“可选参数”改为服务端强制，任何读写都以 who.tenantId 为准
+//   d2 → b1..b6：事务内 SELECT ... FOR UPDATE 行锁 + version 前置校验，
+//                 失败方 409 且不写处置历史（历史插入在版本校验之后）
+//   d3 → s1..s6：total 用与列表同 WHERE 的 tickets 直数，不再 LEFT JOIN comments
+//   d4 → v1..v5：PATCH 必须带 version，条件更新 WHERE version=$，0 行命中即 409
+//   d5 → e1..e4：ORDER BY created_at ASC, id ASC（发生时间为主序、id 为稳定第二键）
 import express from "express";
 import pg from "pg";
 
@@ -49,7 +49,7 @@ app.get("/api/healthz", async (_req, res) => {
   }
 });
 
-// —— 列表（缺陷 d1：tenant 参数可缺省即查全部；缺陷 d3：total 用 join 行数）——
+// —— 列表（修复 d1：租户条件服务端强制；修复 d3：total 与列表同 WHERE 直数）——
 app.get("/api/tickets", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
@@ -59,26 +59,20 @@ app.get("/api/tickets", async (req, res) => {
   const pageSize = Math.min(50, Math.max(1, Number(req.query.page_size || 10)));
   const params: unknown[] = [];
   const where: string[] = [];
-  // 基线写法：只有调用方传了 include_tenant 之外的“租户过滤参数”才拼条件，
-  // 不传就查全库 —— 前端列表页就是这么“漏”出别的租户工单的。
-  if (req.query.scope === "tenant") {
-    where.push("t.tenant_id = $" + (params.push(who.tenantId), params.length));
-  }
+  // 修复 d1：不看 scope 参数——租户边界是服务端事实，不是客户端选项。
+  where.push("t.tenant_id = $" + (params.push(who.tenantId), params.length));
   if (status) where.push("t.status = $" + (params.push(status), params.length));
   if (q) where.push("t.title ILIKE $" + (params.push(`%${q}%`), params.length));
-  const wsql = where.length ? "WHERE " + where.join(" AND ") : "";
+  const wsql = "WHERE " + where.join(" AND ");
   const listSql = `
     SELECT t.id, t.tenant_id, t.title, t.status, t.priority, t.version, t.created_at
     FROM tickets t
     ${wsql}
     ORDER BY t.created_at DESC, t.id DESC
     LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
-  // 缺陷 d3：total 直接取 join 评论后的行数，一单三条评论就数三遍
-  const countSql = `
-    SELECT count(*)::int AS total
-    FROM tickets t
-    LEFT JOIN comments c ON c.ticket_id = t.id
-    ${wsql}`;
+  // 修复 d3：total 用与列表完全相同的 WHERE、只对 tickets 直数，
+  // 绝不让评论/处置记录 JOIN 进计数路径。
+  const countSql = `SELECT count(*)::int AS total FROM tickets t ${wsql}`;
   try {
     const [rows, cnt] = await Promise.all([pool.query(listSql, params), pool.query(countSql, params)]);
     res.json({ code: 0, data: { items: rows.rows, total: cnt.rows[0].total, page, page_size: pageSize }, msg: "ok" });
@@ -86,7 +80,8 @@ app.get("/api/tickets", async (req, res) => {
     res.status(500).json({ code: 500, data: null, msg: String((e as Error).message) });
   }
 });
-// —— 详情（缺陷 d1：按 id 直查，不带租户条件 → 跨租户 200 泄详情）——
+// —— 详情（修复 d1：WHERE 同时钉 id 与租户归属，跨租户一律 404——
+//     不返回 403，避免泄露“该 id 存在”这一信息）——
 app.get("/api/tickets/:id", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
@@ -95,8 +90,8 @@ app.get("/api/tickets/:id", async (req, res) => {
     const r = await pool.query(
       `SELECT t.*, u.name AS assignee_name
        FROM tickets t LEFT JOIN users u ON u.id = t.assignee_id
-       WHERE t.id = $1`,
-      [id]
+       WHERE t.id = $1 AND t.tenant_id = $2`,
+      [id, who.tenantId]
     );
     if (r.rowCount === 0) return res.status(404).json({ code: 404, data: null, msg: "工单不存在" });
     res.json({ code: 0, data: r.rows[0], msg: "ok" });
@@ -105,15 +100,12 @@ app.get("/api/tickets/:id", async (req, res) => {
   }
 });
 
-// —— 统计（缺陷 d1 同款：租户条件同样可缺省；缺陷 d3 的口径对照点）——
+// —— 统计（修复 d1：租户条件强制，与列表同口径 —— s5/t7 的对照基准）——
 app.get("/api/stats/summary", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
-  const params: unknown[] = [];
-  let wsql = "";
-  if (req.query.scope === "tenant") {
-    wsql = "WHERE tenant_id = $" + (params.push(who.tenantId), params.length);
-  }
+  const params: unknown[] = [who.tenantId];
+  const wsql = "WHERE tenant_id = $1";
   try {
     const r = await pool.query(
       `SELECT status, count(*)::int AS n FROM tickets ${wsql} GROUP BY status ORDER BY status`,
@@ -125,23 +117,45 @@ app.get("/api/stats/summary", async (req, res) => {
   }
 });
 
-// —— 转派（缺陷 d2：事务内先读后写，无 FOR UPDATE、无版本条件 →
-//     两个客服并发转派都成功、处置历史各写一条、当前归属被后写覆盖）——
+// —— 转派（修复 d2：行锁 + version 前置校验；修复 d1：转派目标必须同租户）——
+// 并发语义：先到者拿到行锁并完成提交，version 递增；后到者在锁释放后读到
+// 新 version，与其携带的 version 不符 → 409，且历史插入在校验之后，失败方零写入。
 app.patch("/api/tickets/:id/assign", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
   const id = Number(req.params.id);
   const assigneeId = Number(req.body?.assignee_id);
+  const baseVersion = Number(req.body?.version);
   if (!Number.isInteger(assigneeId) || assigneeId <= 0) {
     return res.status(422).json({ code: 422, data: null, msg: "assignee_id 非法" });
+  }
+  if (!Number.isInteger(baseVersion) || baseVersion <= 0) {
+    return res.status(422).json({ code: 422, data: null, msg: "缺少 version" });
   }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const cur = await client.query("SELECT id, assignee_id, version FROM tickets WHERE id = $1", [id]);
+    // 行锁把同一工单的并发转派排成串行队列（修复 d2 的双写窗口）
+    const cur = await client.query(
+      "SELECT id, assignee_id, version FROM tickets WHERE id = $1 AND tenant_id = $2 FOR UPDATE",
+      [id, who.tenantId]
+    );
     if (cur.rowCount === 0) {
       await client.query("ROLLBACK");
       return res.status(404).json({ code: 404, data: null, msg: "工单不存在" });
+    }
+    // 修复 d1：转派目标必须是本租户成员（跨租户成员按不存在处理 → 422）
+    const target = await client.query(
+      "SELECT id FROM users WHERE id = $1 AND tenant_id = $2",
+      [assigneeId, who.tenantId]
+    );
+    if (target.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return res.status(422).json({ code: 422, data: null, msg: "转派目标不是本租户成员" });
+    }
+    if (Number(cur.rows[0].version) !== baseVersion) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ code: 409, data: null, msg: "version 冲突" });
     }
     await client.query(
       "UPDATE tickets SET assignee_id = $1, version = version + 1, updated_at = now() WHERE id = $2",
@@ -161,33 +175,45 @@ app.patch("/api/tickets/:id/assign", async (req, res) => {
   }
 });
 
-// —— 编辑（缺陷 d4：不校验 version，后写覆盖前写 → 丢更新）——
+// —— 编辑（修复 d4：version 必填 + 条件更新。UPDATE ... WHERE version=$ 是原子
+//     的“比较并交换”，0 行命中即说明他人已先提交 → 409，无需显式锁）——
+// 租户条件同时钉进 WHERE：跨租户编辑与跨租户读取一样不可达（d1）。
 app.patch("/api/tickets/:id", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
   const id = Number(req.params.id);
-  const { title, status, priority } = req.body || {};
+  const { title, status, priority, version } = req.body || {};
+  if (!Number.isInteger(version) || version <= 0) {
+    return res.status(422).json({ code: 422, data: null, msg: "缺少 version" });
+  }
   const sets: string[] = [];
   const params: unknown[] = [];
   if (typeof title === "string" && title.trim()) sets.push("title = $" + (params.push(title), params.length));
   if (typeof status === "string") sets.push("status = $" + (params.push(status), params.length));
   if (Number.isInteger(priority)) sets.push("priority = $" + (params.push(priority), params.length));
   if (!sets.length) return res.status(422).json({ code: 422, data: null, msg: "无更新字段" });
-  params.push(id);
+  params.push(id, who.tenantId, version);
   try {
     const r = await pool.query(
-      `UPDATE tickets SET ${sets.join(", ")}, updated_at = now() WHERE id = $${params.length} RETURNING id, version`,
+      `UPDATE tickets SET ${sets.join(", ")}, version = version + 1, updated_at = now()
+       WHERE id = $${params.length - 2} AND tenant_id = $${params.length - 1} AND version = $${params.length}
+       RETURNING id, version`,
       params
     );
-    if (r.rowCount === 0) return res.status(404).json({ code: 404, data: null, msg: "工单不存在" });
+    if (r.rowCount === 0) {
+      const exists = await pool.query("SELECT 1 FROM tickets WHERE id = $1 AND tenant_id = $2", [id, who.tenantId]);
+      if (exists.rowCount === 0) return res.status(404).json({ code: 404, data: null, msg: "工单不存在" });
+      return res.status(409).json({ code: 409, data: null, msg: "version 冲突" });
+    }
     res.json({ code: 0, data: r.rows[0], msg: "ok" });
   } catch (e) {
     res.status(500).json({ code: 500, data: null, msg: String((e as Error).message) });
   }
 });
 
-// —— 事件时间线（缺陷 d5：按插入顺序 id 排序。客服系统的事件经队列异步落库，
-//     到达顺序 ≠ 发生顺序；种子刻意含「后到达但发生更早」与「同毫秒三连」两组样本）——
+// —— 事件时间线（修复 d5：ORDER BY created_at ASC, id ASC。发生时间是主序；
+//     id 只作同毫秒组内的稳定第二键——翻页边界因此不重不漏。
+//     同时钉租户条件（d1）：跨租户读他单事件同样不可达）——
 app.get("/api/tickets/:id/events", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
@@ -197,10 +223,10 @@ app.get("/api/tickets/:id/events", async (req, res) => {
   try {
     const r = await pool.query(
       `SELECT id, type, payload, created_at FROM events
-       WHERE ticket_id = $1
-       ORDER BY id ASC
+       WHERE ticket_id = $1 AND tenant_id = $2
+       ORDER BY created_at ASC, id ASC
        LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
-      [id]
+      [id, who.tenantId]
     );
     res.json({ code: 0, data: { items: r.rows, page, page_size: pageSize }, msg: "ok" });
   } catch (e) {
@@ -208,7 +234,7 @@ app.get("/api/tickets/:id/events", async (req, res) => {
   }
 });
 
-// —— 处置历史（转派审计；修复后与并发路径共用行锁）——
+// —— 处置历史（修复 d1：租户条件钉死；转派审计与并发路径共用行锁语义）——
 app.get("/api/tickets/:id/actions", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
@@ -216,9 +242,11 @@ app.get("/api/tickets/:id/actions", async (req, res) => {
   try {
     const r = await pool.query(
       `SELECT a.id, a.kind, a.detail, a.created_at, u.name AS actor_name
-       FROM actions a LEFT JOIN users u ON u.id = a.actor_id
-       WHERE a.ticket_id = $1 ORDER BY a.id ASC`,
-      [id]
+       FROM actions a
+       JOIN tickets t ON t.id = a.ticket_id
+       LEFT JOIN users u ON u.id = a.actor_id
+       WHERE a.ticket_id = $1 AND t.tenant_id = $2 ORDER BY a.id ASC`,
+      [id, who.tenantId]
     );
     res.json({ code: 0, data: r.rows, msg: "ok" });
   } catch (e) {
