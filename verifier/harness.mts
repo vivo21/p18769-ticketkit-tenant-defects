@@ -69,7 +69,10 @@ export async function http(
 export const get = (p: string, o: any = {}) => http("GET", p, o);
 export const patch = (p: string, body: unknown, o: any = {}) => http("PATCH", p, { ...o, body });
 
-export function startServer(port: number): ChildProcess {
+export async function startServer(port: number): Promise<ChildProcess> {
+  // 上一轮若有孤儿进程占着端口，waitPort 会静默“启动成功”，判分打在旧代码上——
+  // 那是假绿。启动前显式断言端口空闲。
+  if (await portOpen(port)) throw new Error(`端口 ${port} 已被占用：请先清理孤儿服务进程`);
   const child = spawn("npx", ["tsx", "server.ts", `--port=${port}`], {
     cwd: ROOT,
     shell: true,
@@ -79,9 +82,14 @@ export function startServer(port: number): ChildProcess {
   return child;
 }
 
-export async function stopServer(child: ChildProcess): Promise<void> {
-  child.kill();
-  await waitPort(PORT, false, 8000);
+export async function stopServer(child: ChildProcess, port: number): Promise<void> {
+  // shell:true 时 child 是 cmd 包装进程，直接 kill 只杀壳不杀 node 孙子。
+  // 用 taskkill /T 连进程树一起收，Windows 专用（判分环境固定为 Git Bash + Windows）。
+  const { spawnSync } = await import("node:child_process");
+  if (typeof child.pid === "number") {
+    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  }
+  await waitPort(port, false, 8000);
 }
 
 // 判分锚点（与 seed 对齐；tid≡1 mod 4 属租户 1 acme）：
