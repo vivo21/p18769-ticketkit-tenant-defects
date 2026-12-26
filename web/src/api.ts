@@ -45,10 +45,11 @@ export const api = {
   actions(id: number) {
     return call<{ id: number; kind: string; actor_name: string | null; created_at: string }[]>(`/tickets/${id}/actions`);
   },
-  assign(id: number, assigneeId: number) {
+  assign(id: number, assigneeId: number, version: number) {
     return call<{ id: number; assignee_id: number }>(`/tickets/${id}/assign`, {
       method: "PATCH",
-      body: JSON.stringify({ assignee_id: assigneeId })
+      // 转派带 version：服务端乐观 CAS 挡并发双写（修复 d2）
+      body: JSON.stringify({ assignee_id: assigneeId, version })
     });
   },
   edit(id: number, patch: { title?: string; status?: string; priority?: number; version?: number }) {
