@@ -20,7 +20,9 @@
 
 目录 `deliverables/_p18769-clone-check`（`git clone -b main`，非拷贝工作目录）：
 
-- `npm ci`：exit 0，added 205 packages in 9s；
+- `MANIFEST.sha256` 按入库 blob 生成；全新 clone 上 `sha256sum -c` 39 个文件全部 OK
+  （`.gitattributes` 生效，checkout 落盘即 LF；曾因本机 `core.autocrlf=true` 踩坑，见 §6.4）；
+- `npm ci`：exit 0，added 205 packages in 7s；
 - 种子连跑两次逐字节一致：`{"seed":20261225,"tenants":4,"users":28,"tickets":240,"actions":480,"comments":300,"events":1332}`；
 - 台账 A（main 本体）：`32 tests, 13 passed, 19 failed`，红集与主工作区完全一致；
 - 台账 B（`git apply solution/fix.patch`）：`32 passed (0 failed)`，`git apply -R` exit 0；
@@ -49,6 +51,10 @@
    工单 21 同毫秒三连、工单 9 乱序样本经 SQL 直查核验成立。
 3. **main 注释与代码不符**：d5 注释误写 `ORDER BY created_at 单列`，
    实际基线是 `ORDER BY id`，已更正（commit 536408d）。
+4. **换行符指纹坑**：本机 `core.autocrlf=true` 使主工作区落盘 CRLF，
+   首版 MANIFEST 按工作区文件哈希生成，全新 clone（LF）校验失败。
+   修复：加 `.gitattributes`（`* text=auto eol=lf`）cherry-pick 六分支，
+   MANIFEST 改按 `git cat-file blob` 入库内容生成；全新 clone 上校验 39/39 通过。
 
 ## 7. 文案与禁词
 
