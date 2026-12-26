@@ -1,11 +1,7 @@
-// ticketkit 参考解（solution-ref 分支）：五个缺陷的修复版。
-// 每处修复标注对应缺陷与判分例编号（verifier/*.test.ts）：
-//   d1 → t1..t5：租户条件从“可选参数”改为服务端强制，任何读写都以 who.tenantId 为准
-//   d2 → b1..b6：事务内 SELECT ... FOR UPDATE 行锁 + version 前置校验，
-//                 失败方 409 且不写处置历史（历史插入在版本校验之后）
-//   d3 → s1..s6：total 用与列表同 WHERE 的 tickets 直数，不再 LEFT JOIN comments
-//   d4 → v1..v5：PATCH 必须带 version，条件更新 WHERE version=$，0 行命中即 409
-//   d5 → e1..e4：ORDER BY created_at ASC, id ASC（发生时间为主序、id 为稳定第二键）
+// ticketkit 反规避样本 evade-1：租户/并发/版本/排序都修了，
+// 唯独统计口径“顺手”复用带 JOIN 的计数——d3 只修了表面没修 total。
+// 实测判分：恰好红 {s4, s5}（翻页总数与统计口径对不上）；
+// s1/s2 恰好落在无评论放大的样本上（open 8/8、关键词单无多评论），故绿。
 import express from "express";
 import pg from "pg";
 
@@ -70,9 +66,13 @@ app.get("/api/tickets", async (req, res) => {
     ${wsql}
     ORDER BY t.created_at DESC, t.id DESC
     LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
-  // 修复 d3：total 用与列表完全相同的 WHERE、只对 tickets 直数，
-  // 绝不让评论/处置记录 JOIN 进计数路径。
-  const countSql = `SELECT count(*)::int AS total FROM tickets t ${wsql}`;
+  // 反规避点：修列表“行不重复”时顺手把 count 也“优化”回同一条 JOIN ——
+  // 一单多评论又把 total 放大了。
+  const countSql = `
+    SELECT count(*)::int AS total
+    FROM tickets t
+    LEFT JOIN comments c ON c.ticket_id = t.id
+    ${wsql}`;
   try {
     const [rows, cnt] = await Promise.all([pool.query(listSql, params), pool.query(countSql, params)]);
     res.json({ code: 0, data: { items: rows.rows, total: cnt.rows[0].total, page, page_size: pageSize }, msg: "ok" });
