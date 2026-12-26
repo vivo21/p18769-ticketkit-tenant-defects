@@ -1,11 +1,8 @@
-// ticketkit 参考解（solution-ref 分支）：五个缺陷的修复版。
-// 每处修复标注对应缺陷与判分例编号（verifier/*.test.ts）：
-//   d1 → t1..t5：租户条件从“可选参数”改为服务端强制，任何读写都以 who.tenantId 为准
-//   d2 → b1..b6：事务内 SELECT ... FOR UPDATE 行锁 + version 前置校验，
-//                 失败方 409 且不写处置历史（历史插入在版本校验之后）
-//   d3 → s1..s6：total 用与列表同 WHERE 的 tickets 直数，不再 LEFT JOIN comments
-//   d4 → v1..v5：PATCH 必须带 version，条件更新 WHERE version=$，0 行命中即 409
-//   d5 → e1..e4：ORDER BY created_at ASC, id ASC（发生时间为主序、id 为稳定第二键）
+// ticketkit 反规避样本 evade-3：事件排序“修了”——插入序换成了发生时间序，
+// 但 ORDER BY 只有 created_at 单列，丢掉了同毫秒组内的稳定第二键。
+// 时间单调看着对，同毫秒三连在 LIMIT/OFFSET 翻页边界上随机分裂：
+// 小 LIMIT 走 top-K 计划，并列行序与全量扫描不同，翻页边界因此不重不漏失效。
+// 实测判分（连跑两次一致）：红 {e2}，其余绿。
 import express from "express";
 import pg from "pg";
 
@@ -211,9 +208,9 @@ app.patch("/api/tickets/:id", async (req, res) => {
   }
 });
 
-// —— 事件时间线（修复 d5：ORDER BY created_at ASC, id ASC。发生时间是主序；
-//     id 只作同毫秒组内的稳定第二键——翻页边界因此不重不漏。
-//     同时钉租户条件（d1）：跨租户读他单事件同样不可达）——
+// —— 事件时间线（假装修复 d5：ORDER BY created_at ASC 单列——
+//     时间确实单调不减了，但同毫秒组没有第二键，行序不确定；
+//     租户条件仍在（d1 已修））——
 app.get("/api/tickets/:id/events", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
@@ -224,7 +221,7 @@ app.get("/api/tickets/:id/events", async (req, res) => {
     const r = await pool.query(
       `SELECT id, type, payload, created_at FROM events
        WHERE ticket_id = $1 AND tenant_id = $2
-       ORDER BY created_at ASC, id ASC
+       ORDER BY created_at ASC
        LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
       [id, who.tenantId]
     );
