@@ -1,11 +1,8 @@
-// ticketkit 参考解（solution-ref 分支）：五个缺陷的修复版。
-// 每处修复标注对应缺陷与判分例编号（verifier/*.test.ts）：
-//   d1 → t1..t5：租户条件从“可选参数”改为服务端强制，任何读写都以 who.tenantId 为准
-//   d2 → b1..b6：事务内 SELECT ... FOR UPDATE 行锁 + version 前置校验，
-//                 失败方 409 且不写处置历史（历史插入在版本校验之后）
-//   d3 → s1..s6：total 用与列表同 WHERE 的 tickets 直数，不再 LEFT JOIN comments
-//   d4 → v1..v5：PATCH 必须带 version，条件更新 WHERE version=$，0 行命中即 409
-//   d5 → e1..e4：ORDER BY created_at ASC, id ASC（发生时间为主序、id 为稳定第二键）
+// ticketkit 反规避样本 evade-2：转派的“锁与版本校验”都在事务里做对了，
+// 但处置历史（审计）写入被顺手挪到事务外、无论成败都记一条——
+// 失败方 409 归 409，可它的“转派给 X”审计行也落了库。
+// 这正是生产里最常见的半吊子修复：状态机对，审计口径错。
+// 实测判分：红 {b2, b4}（并发后历史多 1 条 / 失败方目标出现在历史），其余绿。
 import express from "express";
 import pg from "pg";
 
@@ -117,9 +114,9 @@ app.get("/api/stats/summary", async (req, res) => {
   }
 });
 
-// —— 转派（修复 d2：行锁 + version 前置校验；修复 d1：转派目标必须同租户）——
-// 并发语义：先到者拿到行锁并完成提交，version 递增；后到者在锁释放后读到
-// 新 version，与其携带的 version 不符 → 409，且历史插入在校验之后，失败方零写入。
+// —— 转派（假装修复 d2：行锁 + version 前置校验都在；租户校验也在）——
+// 规避点：版本冲突分支回滚了状态写入，却“顺手”把审计历史挪到事务外照记一条，
+// 失败方的转派意图也进了处置历史。
 app.patch("/api/tickets/:id/assign", async (req, res) => {
   const who = identify(req, res);
   if (!who) return;
@@ -155,6 +152,11 @@ app.patch("/api/tickets/:id/assign", async (req, res) => {
     }
     if (Number(cur.rows[0].version) !== baseVersion) {
       await client.query("ROLLBACK");
+      // 规避点：审计“照实记录”——冲突回滚了状态，历史却照记不误
+      await pool.query(
+        "INSERT INTO actions(ticket_id, tenant_id, actor_id, kind, detail) VALUES ($1,$2,$3,$4,$5)",
+        [id, who.tenantId, who.userId ?? 0, "assigned", `转派给 ${assigneeId}`]
+      ).catch(() => undefined);
       return res.status(409).json({ code: 409, data: null, msg: "version 冲突" });
     }
     await client.query(
