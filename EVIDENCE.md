@@ -88,3 +88,15 @@ git ls-tree -r --format='%(objectname)' <分支> -- verifier migrations scripts 
 ## 6. 全新空目录 clone 复验
 
 见 `SELF-CHECK.md` §3（独立 clone、非拷贝工作目录，三台账 + 种子幂等 + `npm ci` 全链路）。
+
+## 7. 2027-01-02 独立运行验证（订单消息 #7298 补证）
+
+回应客诉助手消息 #7298：全新空目录、匿名 https clone（受验版本 `4173f2b`）上独立重跑全部 8 个判分场景，
+结果与本文件 §2 台账逐例一致（main 19 红/13 绿红集逐例一致；两补丁通道各 32/32 且 `git apply -R` 可逆；
+solution-ref / alt-ref 各 32/32；evade-1 恰红 {s4,s5}、evade-2 恰红 {b2,b4}、evade-3 恰红 {e2}）。
+
+- 验证记录（环境版本、复现步骤、预期 vs 实际、文件/行号地图、脱敏说明、买家复验方法）：
+  `evidence/verify-2027-01-02.md`
+- 脱敏运行日志 9 份：`evidence/verify-2027-01-02/{env,main,main-solution-patch,main-alt-patch,
+  solution-ref,alt-ref,evade-1,evade-2,evade-3}.log`
+- 本次只新增证据与文档：代码、verifier、种子、迁移、依赖零改动；MANIFEST 重生成。

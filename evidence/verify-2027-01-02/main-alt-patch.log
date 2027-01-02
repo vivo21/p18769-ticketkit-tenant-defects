@@ -1,0 +1,62 @@
+=== apply-alt-patch ===
+$ git apply alt/fix.patch
+
+--- exit=0 ---
+
+=== vitest-main-alt-patch ===
+$ npx.cmd vitest run --config vitest.config.ts --reporter=verbose
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.8 <REPO_ROOT>
+
+stderr | verifier/ui.test.ts > 前端交互 > u1 编辑收到 409 时弹出冲突提示
+Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+
+ ✓ verifier/ui.test.ts > 前端交互 > u1 编辑收到 409 时弹出冲突提示
+ ✓ verifier/ui.test.ts > 前端交互 > u2 转派请求进行中按钮禁用（防连点）
+ ✓ verifier/ui.test.ts > 前端交互 > u3 切换状态筛选后页码回第 1 页
+ ✓ verifier/ui.test.ts > 前端交互 > u4 列表首屏渲染工单行（基线也通过的回归例）
+ ✓ verifier/concurrency.test.ts > 并发转派 > b1 两连接同时转派：返回码恰好一个 200 一个 409
+ ✓ verifier/concurrency.test.ts > 并发转派 > b2 并发两次转派处置历史只增 1 条
+ ✓ verifier/concurrency.test.ts > 并发转派 > b3 version 恰好 +1（不是 +2）
+ ✓ verifier/concurrency.test.ts > 并发转派 > b4 失败方不写历史：两次转派尝试后历史中只有一条本轮记录
+ ✓ verifier/concurrency.test.ts > 并发转派 > b5 失败方带新 version 重试成功
+ ✓ verifier/concurrency.test.ts > 并发转派 > b6 单发转派（无并发）成功且归属正确（回归）
+ ✓ verifier/stats.test.ts > 统计与分页 > s1 列表 total 与实际行数一致（status=open）
+ ✓ verifier/stats.test.ts > 统计与分页 > s2 关键词筛选后 total 同口径
+ ✓ verifier/stats.test.ts > 统计与分页 > s3 空结果 total 为 0（回归）
+ ✓ verifier/stats.test.ts > 统计与分页 > s4 逐页翻完不重不漏，行数与 total 相符
+ ✓ verifier/stats.test.ts > 统计与分页 > s5 列表 total 与统计接口口径一致
+ ✓ verifier/stats.test.ts > 统计与分页 > s6 分页 total 跨页稳定（第二页回传同一 total）
+ ✓ verifier/events.test.ts > 事件排序 > e1 乱序到达样本按发生时间升序返回（不是插入序）
+ ✓ verifier/events.test.ts > 事件排序 > e2 同毫秒组内按 id 升序（翻页边界不重不漏）
+ ✓ verifier/events.test.ts > 事件排序 > e3 全量事件流时间单调不减
+ ✓ verifier/events.test.ts > 事件排序 > e4 接口返回顺序与前端时间线渲染顺序一致（回归）
+ ✓ verifier/version.test.ts > 编辑版本控制 > v1 带旧 version 的 PATCH 必须 409
+ ✓ verifier/version.test.ts > 编辑版本控制 > v2 409 之后库里内容未被覆盖
+ ✓ verifier/version.test.ts > 编辑版本控制 > v3 两个编辑并发：只保留先到的内容
+ ✓ verifier/version.test.ts > 编辑版本控制 > v4 不带 version 的 PATCH 拒绝（422）
+ ✓ verifier/version.test.ts > 编辑版本控制 > v5 带正确 version 的编辑成功且 version +1（回归）
+ ✓ verifier/tenant.test.ts > 租户隔离 > t1 跨租户按 id 取详情必须 404
+ ✓ verifier/tenant.test.ts > 租户隔离 > t2 管理员同样不能跨租户读详情
+ ✓ verifier/tenant.test.ts > 租户隔离 > t3 列表不带 scope 参数也只回本租户工单
+ ✓ verifier/tenant.test.ts > 租户隔离 > t4 统计不带 scope 也只算本租户
+ ✓ verifier/tenant.test.ts > 租户隔离 > t5 转派目标必须是本租户成员
+ ✓ verifier/tenant.test.ts > 租户隔离 > t6 缺租户头一律 401
+ ✓ verifier/tenant.test.ts > 租户隔离 > t7 scope=tenant 时列表与统计口径一致（回归）
+
+ Test Files  6 passed (6)
+      Tests  32 passed (32)
+   Start at  16:54:34
+   Duration  6.94s (transform 138ms, setup 0ms, collect 363ms, tests 1.60s, environment 705ms, prepare 630ms)
+--- exit=0 ---
+
+=== revert-alt-patch ===
+$ git apply -R alt/fix.patch
+
+--- exit=0 ---
+
+=== restore-main-2 ===
+$ git checkout -f -- .
+
+--- exit=0 ---

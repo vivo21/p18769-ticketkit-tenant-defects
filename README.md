@@ -28,6 +28,7 @@ scripts/migrate.js   建库+迁移
 scripts/seed.mjs     合成种子（seed=20261225，幂等）
 web/                 React 18 前端（列表/转派/编辑/冲突提示）
 verifier/            32 例判分器（6 test + harness + global-setup + run.sh）
-evidence/            各分支判分台账 JSON
+evidence/            各分支判分台账 JSON；verify-2027-01-02.md 与 verify-2027-01-02/
+                     为订单消息 #7298 的独立运行验证记录与脱敏日志（2027-01-02）
 solution/ alt/       补丁通道（main 分支）
 ```

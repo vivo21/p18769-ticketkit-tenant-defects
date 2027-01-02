@@ -2,4 +2,5 @@ node_modules/
 web/node_modules/
 web/dist/
 *.log
+!evidence/verify-2027-01-02/*.log
 evidence/ledgers/raw/

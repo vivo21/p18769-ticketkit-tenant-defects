@@ -1,0 +1,431 @@
+=== reset-main ===
+$ git checkout -f main & git clean -fd -e node_modules -e web/node_modules
+Already on 'main'
+Your branch is up to date with 'origin/main'.
+
+--- exit=0 ---
+
+=== vitest-main ===
+$ npx.cmd vitest run --config vitest.config.ts --reporter=verbose
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.8 <REPO_ROOT>
+
+stderr | verifier/ui.test.ts > 前端交互 > u1 编辑收到 409 时弹出冲突提示
+Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+
+ ✓ verifier/ui.test.ts > 前端交互 > u1 编辑收到 409 时弹出冲突提示
+ ✓ verifier/ui.test.ts > 前端交互 > u2 转派请求进行中按钮禁用（防连点）
+ ✓ verifier/ui.test.ts > 前端交互 > u3 切换状态筛选后页码回第 1 页
+ ✓ verifier/ui.test.ts > 前端交互 > u4 列表首屏渲染工单行（基线也通过的回归例）
+ × verifier/concurrency.test.ts > 并发转派 > b1 两连接同时转派：返回码恰好一个 200 一个 409
+   → expected [ 200, 200 ] to deeply equal [ 200, 409 ]
+ × verifier/concurrency.test.ts > 并发转派 > b2 并发两次转派处置历史只增 1 条
+   → expected 2 to be 1 // Object.is equality
+ × verifier/concurrency.test.ts > 并发转派 > b3 version 恰好 +1（不是 +2）
+   → expected 2 to be 1 // Object.is equality
+ × verifier/concurrency.test.ts > 并发转派 > b4 失败方不写历史：两次转派尝试后历史中只有一条本轮记录
+   → expected true to be false // Object.is equality
+ ✓ verifier/concurrency.test.ts > 并发转派 > b5 失败方带新 version 重试成功
+ ✓ verifier/concurrency.test.ts > 并发转派 > b6 单发转派（无并发）成功且归属正确（回归）
+ ✓ verifier/stats.test.ts > 统计与分页 > s1 列表 total 与实际行数一致（status=open）
+ ✓ verifier/stats.test.ts > 统计与分页 > s2 关键词筛选后 total 同口径
+ ✓ verifier/stats.test.ts > 统计与分页 > s3 空结果 total 为 0（回归）
+ × verifier/stats.test.ts > 统计与分页 > s4 逐页翻完不重不漏，行数与 total 相符
+   → expected 82 to be 60 // Object.is equality
+ × verifier/stats.test.ts > 统计与分页 > s5 列表 total 与统计接口口径一致
+   → expected 26 to be 19 // Object.is equality
+ ✓ verifier/stats.test.ts > 统计与分页 > s6 分页 total 跨页稳定（第二页回传同一 total）
+ × verifier/events.test.ts > 事件排序 > e1 乱序到达样本按发生时间升序返回（不是插入序）
+   → expected [ 40, 41, 42, 43, 44, 45 ] to deeply equal [ 42, 41, 40, 43, 44, 45 ]
+ ✓ verifier/events.test.ts > 事件排序 > e2 同毫秒组内按 id 升序（翻页边界不重不漏）
+ × verifier/events.test.ts > 事件排序 > e3 全量事件流时间单调不减
+   → expected 1796829787233 to be greater than or equal to 1796830669072
+ × verifier/events.test.ts > 事件排序 > e4 接口返回顺序与前端时间线渲染顺序一致（回归）
+   → expected [ 112, 113, 114, 115, 116, 117, 118 ] to deeply equal [ 112, 113, 114, 115, 116, 118, 117 ]
+ × verifier/version.test.ts > 编辑版本控制 > v1 带旧 version 的 PATCH 必须 409
+   → expected 200 to be 409 // Object.is equality
+ × verifier/version.test.ts > 编辑版本控制 > v2 409 之后库里内容未被覆盖
+   → expected '覆盖尝试-应失败' to be '编辑A-应被拒' // Object.is equality
+ × verifier/version.test.ts > 编辑版本控制 > v3 两个编辑并发：只保留先到的内容
+   → expected 2 to be 1 // Object.is equality
+ × verifier/version.test.ts > 编辑版本控制 > v4 不带 version 的 PATCH 拒绝（422）
+   → expected [ 400, 409, 422 ] to include 200
+ × verifier/version.test.ts > 编辑版本控制 > v5 带正确 version 的编辑成功且 version +1（回归）
+   → expected 3 to be 4 // Object.is equality
+ × verifier/tenant.test.ts > 租户隔离 > t1 跨租户按 id 取详情必须 404
+   → expected 200 to be 404 // Object.is equality
+ × verifier/tenant.test.ts > 租户隔离 > t2 管理员同样不能跨租户读详情
+   → expected 200 to be 404 // Object.is equality
+ × verifier/tenant.test.ts > 租户隔离 > t3 列表不带 scope 参数也只回本租户工单
+   → expected false to be true // Object.is equality
+ × verifier/tenant.test.ts > 租户隔离 > t4 统计不带 scope 也只算本租户
+   → expected 240 to be 60 // Object.is equality
+ × verifier/tenant.test.ts > 租户隔离 > t5 转派目标必须是本租户成员
+   → expected [ 400, 403, 409, 422 ] to include 200
+ ✓ verifier/tenant.test.ts > 租户隔离 > t6 缺租户头一律 401
+ ✓ verifier/tenant.test.ts > 租户隔离 > t7 scope=tenant 时列表与统计口径一致（回归）
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 19 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  verifier/concurrency.test.ts > 并发转派 > b1 两连接同时转派：返回码恰好一个 200 一个 409
+AssertionError: expected [ 200, 200 ] to deeply equal [ 200, 409 ]
+
+- Expected
++ Received
+
+  Array [
+    200,
+-   409,
++   200,
+  ]
+
+ ❯ verifier/concurrency.test.ts:18:41
+     16|       patch(`/api/tickets/${TICKET_CONC}/assign`, { assignee_id: 3, ve…
+     17|     ]);
+     18|     expect([a.status, b.status].sort()).toEqual([200, 409]);
+       |                                         ^
+     19|   });
+     20| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/19]⎯
+
+ FAIL  verifier/concurrency.test.ts > 并发转派 > b2 并发两次转派处置历史只增 1 条
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ verifier/concurrency.test.ts:29:28
+     27|     ]);
+     28|     const after = (await get(`/api/tickets/${TICKET_CONC}/actions`, { …
+     29|     expect(after - before).toBe(1);
+       |                            ^
+     30|   });
+     31| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/19]⎯
+
+ FAIL  verifier/concurrency.test.ts > 并发转派 > b3 version 恰好 +1（不是 +2）
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ verifier/concurrency.test.ts:38:49
+     36|       patch(`/api/tickets/${TICKET_CONC}/assign`, { assignee_id: 7, ve…
+     37|     ]);
+     38|     expect((await versionOf(TICKET_CONC)) - v0).toBe(1);
+       |                                                 ^
+     39|   });
+     40| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/19]⎯
+
+ FAIL  verifier/concurrency.test.ts > 并发转派 > b4 失败方不写历史：两次转派尝试后历史中只有一条本轮记录
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ verifier/concurrency.test.ts:51:18
+     49|     // 本轮两个目标只应出现一个（都出现 = 失败方也写了历史）
+     50|     const both = targets.includes("2") && targets.includes("3");
+     51|     expect(both).toBe(false);
+       |                  ^
+     52|   });
+     53| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/19]⎯
+
+ FAIL  verifier/events.test.ts > 事件排序 > e1 乱序到达样本按发生时间升序返回（不是插入序）
+AssertionError: expected [ 40, 41, 42, 43, 44, 45 ] to deeply equal [ 42, 41, 40, 43, 44, 45 ]
+
+- Expected
++ Received
+
+  Array [
+-   42,
+-   41,
+    40,
++   41,
++   42,
+    43,
+    44,
+    45,
+  ]
+
+ ❯ verifier/events.test.ts:31:34
+     29|     const expect25 = await dbEvents(TICKET_REORDER);
+     30|     const got = await apiEvents(TICKET_REORDER);
+     31|     expect(got.map((x) => x.id)).toEqual(expect25.map((x) => x.id));
+       |                                  ^
+     32|     // 样本必须真实存在「后插入但发生更早」：正确排序结果不是 id 升序
+     33|     const ids = got.map((x) => x.id);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/19]⎯
+
+ FAIL  verifier/events.test.ts > 事件排序 > e3 全量事件流时间单调不减
+AssertionError: expected 1796829787233 to be greater than or equal to 1796830669072
+ ❯ verifier/events.test.ts:56:45
+     54|     const got = await apiEvents(TICKET_REORDER, 1, 50);
+     55|     for (let i = 1; i < got.length; i++) {
+     56|       expect(Date.parse(got[i].created_at)).toBeGreaterThanOrEqual(Dat…
+       |                                             ^
+     57|     }
+     58|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/19]⎯
+
+ FAIL  verifier/events.test.ts > 事件排序 > e4 接口返回顺序与前端时间线渲染顺序一致（回归）
+AssertionError: expected [ 112, 113, 114, 115, 116, 117, 118 ] to deeply equal [ 112, 113, 114, 115, 116, 118, 117 ]
+
+- Expected
++ Received
+
+  Array [
+    112,
+    113,
+    114,
+    115,
+    116,
+-   118,
+    117,
++   118,
+  ]
+
+ ❯ verifier/events.test.ts:64:20
+     62|     const apiIds = r.body.data.items.map((x: { id: number }) => Number…
+     63|     const db = await dbEvents(TICKET_SAMEMS);
+     64|     expect(apiIds).toEqual(db.map((x) => x.id));
+       |                    ^
+     65|   });
+     66| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/19]⎯
+
+ FAIL  verifier/stats.test.ts > 统计与分页 > s4 逐页翻完不重不漏，行数与 total 相符
+AssertionError: expected 82 to be 60 // Object.is equality
+
+- Expected
++ Received
+
+- 60
++ 82
+
+ ❯ verifier/stats.test.ts:58:19
+     56|     expect(new Set(ids).size).toBe(ids.length);
+     57|     expect(ids.length).toBe(real);
+     58|     expect(total).toBe(real);
+       |                   ^
+     59|   });
+     60| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/19]⎯
+
+ FAIL  verifier/stats.test.ts > 统计与分页 > s5 列表 total 与统计接口口径一致
+AssertionError: expected 26 to be 19 // Object.is equality
+
+- Expected
++ Received
+
+- 19
++ 26
+
+ ❯ verifier/stats.test.ts:65:34
+     63|     const stats = await get("/api/stats/summary?scope=tenant", { tenan…
+     64|     const row = (stats.body.data as { status: string; n: number }[]).f…
+     65|     expect(list.body.data.total).toBe(row ? row.n : 0);
+       |                                  ^
+     66|   });
+     67| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/19]⎯
+
+ FAIL  verifier/tenant.test.ts > 租户隔离 > t1 跨租户按 id 取详情必须 404
+AssertionError: expected 200 to be 404 // Object.is equality
+
+- Expected
++ Received
+
+- 404
++ 200
+
+ ❯ verifier/tenant.test.ts:8:22
+      6|   it("t1 跨租户按 id 取详情必须 404", async () => {
+      7|     const r = await get(`/api/tickets/${T1}`, { tenant: TENANT2, user:…
+      8|     expect(r.status).toBe(404);
+       |                      ^
+      9|   });
+     10| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/19]⎯
+
+ FAIL  verifier/tenant.test.ts > 租户隔离 > t2 管理员同样不能跨租户读详情
+AssertionError: expected 200 to be 404 // Object.is equality
+
+- Expected
++ Received
+
+- 404
++ 200
+
+ ❯ verifier/tenant.test.ts:14:22
+     12|     // globex-admin 的 user id = 14（seed 顺序：每租户 6 agent + 1 adm…
+     13|     const r = await get(`/api/tickets/${T1}`, { tenant: TENANT2, user:…
+     14|     expect(r.status).toBe(404);
+       |                      ^
+     15|   });
+     16| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/19]⎯
+
+ FAIL  verifier/tenant.test.ts > 租户隔离 > t3 列表不带 scope 参数也只回本租户工单
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ verifier/tenant.test.ts:22:57
+     20|     const items = r.body.data.items as { tenant_id: number }[];
+     21|     expect(items.length).toBeGreaterThan(0);
+     22|     expect(items.every((x) => x.tenant_id === TENANT1)).toBe(true);
+       |                                                         ^
+     23|   });
+     24| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/19]⎯
+
+ FAIL  verifier/tenant.test.ts > 租户隔离 > t4 统计不带 scope 也只算本租户
+AssertionError: expected 240 to be 60 // Object.is equality
+
+- Expected
++ Received
+
+- 60
++ 240
+
+ ❯ verifier/tenant.test.ts:31:19
+     29|     const total = rows.reduce((s, x) => s + x.n, 0);
+     30|     // 全库共 240 单；本租户只有 60 单
+     31|     expect(total).toBe(60);
+       |                   ^
+     32|   });
+     33| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/19]⎯
+
+ FAIL  verifier/tenant.test.ts > 租户隔离 > t5 转派目标必须是本租户成员
+AssertionError: expected [ 400, 403, 409, 422 ] to include 200
+ ❯ verifier/tenant.test.ts:38:34
+     36|     const v = (cur.body.data as { version: number }).version;
+     37|     const r = await patch(`/api/tickets/${T1}/assign`, { assignee_id: …
+     38|     expect([400, 403, 409, 422]).toContain(r.status);
+       |                                  ^
+     39|   });
+     40| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/19]⎯
+
+ FAIL  verifier/version.test.ts > 编辑版本控制 > v1 带旧 version 的 PATCH 必须 409
+AssertionError: expected 200 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 200
+
+ ❯ verifier/version.test.ts:26:22
+     24|     const v = await versionOf(TICKET_EDIT_ID);
+     25|     const r = await patch(`/api/tickets/${TICKET_EDIT_ID}`, { title: "…
+     26|     expect(r.status).toBe(409);
+       |                      ^
+     27|   });
+     28| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/19]⎯
+
+ FAIL  verifier/version.test.ts > 编辑版本控制 > v2 409 之后库里内容未被覆盖
+AssertionError: expected '覆盖尝试-应失败' to be '编辑A-应被拒' // Object.is equality
+
+Expected: "编辑A-应被拒"
+Received: "覆盖尝试-应失败"
+
+ ❯ verifier/version.test.ts:33:43
+     31|     const v = await versionOf(TICKET_EDIT_ID);
+     32|     await patch(`/api/tickets/${TICKET_EDIT_ID}`, { title: "覆盖尝试-…
+     33|     expect(await titleOf(TICKET_EDIT_ID)).toBe(before);
+       |                                           ^
+     34|   });
+     35| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/19]⎯
+
+ FAIL  verifier/version.test.ts > 编辑版本控制 > v3 两个编辑并发：只保留先到的内容
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ verifier/version.test.ts:43:16
+     41|     ]);
+     42|     const ok = [a.status, b.status].filter((s) => s === 200).length;
+     43|     expect(ok).toBe(1);
+       |                ^
+     44|     expect(await titleOf(TICKET_EDIT_ID)).toBe("先到编辑");
+     45|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/19]⎯
+
+ FAIL  verifier/version.test.ts > 编辑版本控制 > v4 不带 version 的 PATCH 拒绝（422）
+AssertionError: expected [ 400, 409, 422 ] to include 200
+ ❯ verifier/version.test.ts:49:29
+     47|   it("v4 不带 version 的 PATCH 拒绝（422）", async () => {
+     48|     const r = await patch(`/api/tickets/${TICKET_EDIT_ID}`, { title: "…
+     49|     expect([400, 409, 422]).toContain(r.status);
+       |                             ^
+     50|   });
+     51| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/19]⎯
+
+ FAIL  verifier/version.test.ts > 编辑版本控制 > v5 带正确 version 的编辑成功且 version +1（回归）
+AssertionError: expected 3 to be 4 // Object.is equality
+
+- Expected
++ Received
+
+- 4
++ 3
+
+ ❯ verifier/version.test.ts:56:45
+     54|     const r = await patch(`/api/tickets/${TICKET_EDIT_ID}`, { title: "…
+     55|     expect(r.status).toBe(200);
+     56|     expect(await versionOf(TICKET_EDIT_ID)).toBe(v + 1);
+       |                                             ^
+     57|     expect(await titleOf(TICKET_EDIT_ID)).toBe("正常编辑");
+     58|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/19]⎯
+
+ Test Files  5 failed | 1 passed (6)
+      Tests  19 failed | 13 passed (32)
+   Start at  16:54:18
+   Duration  7.00s (transform 187ms, setup 0ms, collect 346ms, tests 1.48s, environment 720ms, prepare 539ms)
+--- exit=1 ---
